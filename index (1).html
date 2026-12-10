@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor para TikTok</title>
+<meta name="claude:search" content="Editor de fotos e vídeos no telemóvel para publicar no TikTok. Abre uma foto ou vídeo, ajusta ao formato vertical 9:16, aplica filtros, brilho, contraste, saturação, desfoque e vinheta, roda ou espelha a imagem, muda a velocidade, escreve texto arrastável com emojis e corta o início e fim do vídeo. Exporta como imagem PNG ou vídeo. Parecido com CapCut ou InShot.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3eff8;--card:#fff;--ink:#1d1630;--mut:#6c6385;--acc:#ff2d6f;--acc2:#19c3d6;--line:#e1d9ee;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#140f1f;--card:#211a31;--ink:#f1ecfb;--mut:#a39bbb;--line:#352b4a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#140f1f;--card:#211a31;--ink:#f1ecfb;--mut:#a39bbb;--line:#352b4a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Sora,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:14px;display:grid;gap:14px}
+@media(min-width:760px){main{grid-template-columns:minmax(0,380px) 1fr;align-items:start}}
+h1{font-size:22px;font-weight:800;margin:0}
+.stage{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:9/16;width:100%;max-height:72vh;margin:0 auto;box-shadow:6px 6px 0 var(--acc2),-6px -6px 0 var(--acc)}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#cfc6e4;text-align:center;padding:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.panel h2{font-size:15px;margin:0}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select,input[type=text]{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn{font:600 14px Sora,sans-serif;border:0;border-radius:999px;padding:10px 16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+button.on{background:var(--ink);color:var(--card)}
+.main{background:var(--acc);color:#fff;border:0}
+button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.hide{display:none!important}
+#msg{font-size:13px;color:var(--mut);min-height:1em}
+</style>
+</head>
+<body>
+<main>
+<div>
+<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Editor para TikTok</h1>
+<label class="btn main" style="color:#fff">Abrir foto ou vídeo<input id="file" type="file" accept="image/*,video/*" hidden></label></div>
+<div class="stage"><canvas id="cv" width="1080" height="1920"></canvas><div class="empty" id="empty">Escolha uma foto ou vídeo da galeria para começar.</div></div>
+</div>
+<div style="display:grid;gap:14px">
+<div class="panel"><h2>Enquadramento</h2><div class="row"><button data-fit="cover" class="on">Preencher</button><button data-fit="contain">Mostrar tudo</button></div>
+<p style="margin:0;font-size:13px;color:var(--mut)">Dois dedos no ecrã: zoom. Um dedo: mover. Zoom animado: pause no momento certo, ajuste e toque em «Marcar zoom».</p><div class="row"><button id="mk">Marcar zoom</button><button id="clr">Limpar marcas</button><span id="nk" style="font-size:13px;color:var(--mut)"></span></div><div class="row"><button id="rot">Rodar 90°</button><button id="flip">Espelhar</button></div></div>
+<div class="panel"><h2>Filtros</h2><div class="row" id="presets"></div>
+<label>Brilho<input id="b" type="range" min="50" max="150" value="100"></label>
+<label>Contraste<input id="c" type="range" min="50" max="150" value="100"></label>
+<label>Saturação<input id="s" type="range" min="0" max="200" value="100"></label><label>Desfoque<input id="bl" type="range" min="0" max="10" value="0"></label><label>Vinheta<input id="vg" type="range" min="0" max="100" value="0"></label></div>
+<div class="panel"><h2>Texto</h2><input id="txt" type="text" placeholder="Escreva aqui — arraste no ecrã para mover">
+<div class="row"><label style="flex:1">Tamanho<input id="ts" type="range" min="40" max="200" value="90"></label><input id="tc" type="color" value="#ffffff" aria-label="Cor do texto"></div><div class="row"><button id="tbg">Fundo no texto</button><select id="tf" aria-label="Letra"><option>Sora</option><option>Impact</option><option>Georgia</option><option>Courier New</option></select></div><div class="row" id="emo"></div></div>
+<div class="panel hide" id="vpanel"><h2>Cortar vídeo</h2>
+<label>Início: <span id="sl">0s</span><input id="st" type="range" min="0" max="1" step="0.1" value="0"></label>
+<label>Fim: <span id="el">0s</span><input id="en" type="range" min="0" max="1" step="0.1" value="1"></label>
+<div class="row"><button id="play">Reproduzir</button><button id="mute">Som: ligado</button></div><div class="row" id="spd"></div><label>Escurecer no início e no fim (segundos)<input id="fd" type="range" min="0" max="2" step="0.1" value="0"></label></div>
+<div class="panel"><button id="exp" class="main" disabled>Guardar para o TikTok</button><progress id="pg" class="hide" max="1" value="0" style="width:100%"></progress><div id="msg"></div></div>
+</div>
+</main>
+<script>
+const cv=document.getElementById('cv'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
+let src=null,isVid=false,fit='cover',preset='',tPos={x:540,y:1500},dl=null,recording=false,rot=0,flip=false,tbg=false,spd=1,wl=null,cur={z:1,px:0,py:0},kf=[],uri=null;
+const N=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.Export:null;
+const P={Original:'',Quente:'sepia(.25) saturate(1.2)',Frio:'hue-rotate(15deg) saturate(.9)','P&B':'grayscale(1)',Vintage:'sepia(.5) contrast(.9)',Vívido:'saturate(1.6) contrast(1.1)',Noite:'brightness(.85) hue-rotate(200deg) saturate(.7)',Dourado:'sepia(.35) saturate(1.4) brightness(1.05)',Drama:'contrast(1.4) saturate(.8)'};
+Object.keys(P).forEach((k,i)=>{const b=document.createElement('button');b.textContent=k;if(!i)b.className='on';b.onclick=()=>{preset=P[k];document.querySelectorAll('#presets button').forEach(e=>e.classList.remove('on'));b.classList.add('on')};$('presets').append(b)});
+document.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{fit=b.dataset.fit;document.querySelectorAll('[data-fit]').forEach(e=>e.classList.toggle('on',e===b))});
+$('rot').onclick=()=>rot=(rot+90)%360;$('flip').onclick=()=>{flip=!flip;$('flip').classList.toggle('on',flip)};
+$('tbg').onclick=()=>{tbg=!tbg;$('tbg').classList.toggle('on',tbg)};
+'😂 🔥 ❤️ 😍 ✨ 👏 💯 😎 🎉 👀'.split(' ').forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>$('txt').value+=e;$('emo').append(b)});
+[.5,1,1.5,2].forEach(v=>{const b=document.createElement('button');b.textContent=v+'x';if(v===1)b.className='on';b.onclick=()=>{spd=v;if(src&&isVid)src.playbackRate=v;document.querySelectorAll('#spd button').forEach(e=>e.classList.toggle('on',e===b))};$('spd').append(b)});
+$('file').onchange=e=>{const f=e.target.files[0];if(f)load(URL.createObjectURL(f),f.type)};
+function load(u,ty){if(src&&isVid)src.pause();kf=[];cur={z:1,px:0,py:0};nk();isVid=(ty||'').startsWith('video');
+ if(isVid){src=document.createElement('video');src.src=u;src.playsInline=true;src.loop=false;src.onloadedmetadata=()=>{const d=src.duration;['st','en'].forEach(i=>$(i).max=d.toFixed(1));$('en').value=d.toFixed(1);$('st').value=0;lab()}}
+ else{src=new Image();src.src=u}
+ $('vpanel').classList.toggle('hide',!isVid);$('empty').classList.add('hide');$('exp').disabled=false;$('msg').textContent=''};
+function lab(){$('sl').textContent=(+$('st').value).toFixed(1)+'s';$('el').textContent=(+$('en').value).toFixed(1)+'s'}
+$('st').oninput=()=>{if(+$('st').value>=+$('en').value)$('st').value=+$('en').value-.1;src.currentTime=+$('st').value;lab()};
+$('en').oninput=()=>{if(+$('en').value<=+$('st').value)$('en').value=+$('st').value+.1;lab()};
+$('play').onclick=()=>{if(src.paused){if(src.currentTime<+$('st').value||src.currentTime>=+$('en').value)src.currentTime=+$('st').value;src.playbackRate=spd;src.play();$('play').textContent='Pausar'}else{src.pause();$('play').textContent='Reproduzir'}};
+$('mute').onclick=()=>{src.muted=!src.muted;$('mute').textContent='Som: '+(src.muted?'desligado':'ligado')};
+function draw(){const V=(isVid&&src&&kf.length&&!src.paused)?(cur=zoomAt(src.currentTime)):cur;x.fillStyle='#000';x.fillRect(0,0,1080,1920);
+ if(src){const w=isVid?src.videoWidth:src.naturalWidth,h=isVid?src.videoHeight:src.naturalHeight;
+  if(w){const sw=rot%180?h:w,sh=rot%180?w:h,r=(fit==='cover'?Math.max(1080/sw,1920/sh):Math.min(1080/sw,1920/sh)),dw=w*r,dh=h*r;
+   x.save();x.translate(540+V.px*540,960+V.py*960);x.scale(V.z,V.z);x.rotate(rot*Math.PI/180);if(flip)x.scale(-1,1);
+   x.filter=`brightness(${$('b').value}%) contrast(${$('c').value}%) saturate(${$('s').value}%) blur(${$('bl').value}px) ${preset}`;
+   x.drawImage(src,-dw/2,-dh/2,dw,dh);x.restore();x.filter='none'}
+  const v=$('vg').value/100;if(v){const g=x.createRadialGradient(540,960,300,540,960,1150);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${v})`);x.fillStyle=g;x.fillRect(0,0,1080,1920)}
+  if(isVid&&!src.paused&&src.currentTime>=+$('en').value){if(recording)src.pause();else src.currentTime=+$('st').value}}
+ drawText(x);
+ const fd=+$('fd').value;if(isVid&&src&&fd&&!src.paused){const ct=src.currentTime,a=Math.max(0,1-Math.min(ct-+$('st').value,+$('en').value-ct)/fd);if(a){x.fillStyle=`rgba(0,0,0,${Math.min(1,a)})`;x.fillRect(0,0,1080,1920)}}
+ requestAnimationFrame(draw)}
+function drawText(x){const t=$('txt').value;if(t){x.font=`800 ${$('ts').value}px "${$('tf').value}",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=$('ts').value/7;if(tbg){const s=+$('ts').value,m=x.measureText(t).width;x.fillStyle='rgba(0,0,0,.6)';x.beginPath();x.roundRect(tPos.x-m/2-s*.4,tPos.y-s*.7,m+s*.8,s*1.4,s*.3);x.fill()}else{x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(t,tPos.x,tPos.y)}x.fillStyle=$('tc').value;x.fillText(t,tPos.x,tPos.y)}}
+draw();
+const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1080,y:(e.clientY-r.top)/r.height*1920}};
+const pts=new Map();let drag=null,g0=null;
+const gest=()=>{const p=[...pts.values()],n=p.length;return{n,c:{x:p.reduce((a,q)=>a+q.x,0)/n,y:p.reduce((a,q)=>a+q.y,0)/n},d:n>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0,z:cur.z,px:cur.px,py:cur.py}};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const p=pt(e);pts.set(e.pointerId,p);
+ if(pts.size===1&&$('txt').value&&Math.abs(p.y-tPos.y)<+$('ts').value&&Math.abs(p.x-tPos.x)<450)drag='t';else{drag='z';g0=gest()}};
+cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;const p=pt(e);pts.set(e.pointerId,p);
+ if(drag==='t'){tPos=p;return}if(drag!=='z')return;const g=gest();if(g.n!==g0.n){g0=g;return}
+ cur={z:Math.min(5,Math.max(1,g0.d?g0.z*g.d/g0.d:g0.z)),px:g0.px+(g.c.x-g0.c.x)/540,py:g0.py+(g.c.y-g0.c.y)/960}};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(!pts.size)drag=null;else if(drag==='z')g0=gest()};
+(async()=>{try{dl=await window.claude?.use('downloads')}catch(e){}})();
+async function save(blob,name){if(!dl){$('msg').textContent='A gravação de ficheiros não está disponível nesta vista.';return}
+ try{await dl.save({filename:name,data:blob});$('msg').textContent='Guardado: '+name}catch(e){$('msg').textContent='Gravação cancelada.'}}
+$('exp').onclick=()=>{if(!src)return;if(N){if(isVid)return nativeExport();N.savePhoto({data:cv.toDataURL('image/png').split(',')[1]}).then(()=>$('msg').textContent='Foto guardada na galeria.').catch(e=>$('msg').textContent='Erro: '+e.message);return}
+ if(!isVid){cv.toBlob(b=>save(b,'tiktok-foto.png'),'image/png');return}
+ const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'];const mt=types.find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mt){$('msg').textContent='Este navegador não consegue gravar vídeo.';return}
+ const st=cv.captureStream(30);try{const a=src.captureStream?src.captureStream():src.mozCaptureStream();a.getAudioTracks().forEach(t=>st.addTrack(t))}catch(e){}
+ const rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ rec.onstop=()=>{recording=false;wl?.release().catch(()=>{});wl=null;$('pg').classList.add('hide');$('exp').disabled=false;save(new Blob(ch,{type:mt}),'tiktok-video.'+(mt.includes('mp4')?'mp4':'webm'))};
+ src.currentTime=+$('st').value;src.onseeked=()=>{src.onseeked=null;recording=true;$('exp').disabled=true;$('msg').textContent='A guardar… o ecrã fica ligado sozinho. Não mude de app até chegar ao fim.';$('pg').value=0;$('pg').classList.remove('hide');navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{});rec.start();src.playbackRate=spd;src.play();
+  const iv=setInterval(()=>{$('pg').value=(src.currentTime-+$('st').value)/(+$('en').value-+$('st').value);if(src.paused||src.currentTime>=+$('en').value){clearInterval(iv);src.pause();rec.stop()}},100)}};
+function zoomAt(t){if(t<=kf[0].t)return{...kf[0]};for(let i=1;i<kf.length;i++){const a=kf[i-1],b=kf[i];if(t<=b.t){const k=(t-a.t)/(b.t-a.t),e=k*k*(3-2*k);return{z:a.z+(b.z-a.z)*e,px:a.px+(b.px-a.px)*e,py:a.py+(b.py-a.py)*e}}}return{...kf[kf.length-1]}}
+function nk(){$('nk').textContent=kf.length?kf.length+' marca(s)':''}
+$('mk').onclick=()=>{if(!src)return;const t=isVid?src.currentTime:0;kf=kf.filter(k=>Math.abs(k.t-t)>.05);kf.push({t,z:cur.z,px:cur.px,py:cur.py});kf.sort((a,b)=>a.t-b.t);nk()};
+$('clr').onclick=()=>{kf=[];nk()};
+if(N){['bl','vg','fd','spd'].forEach(i=>{const e=$(i);(e.tagName==='INPUT'?e.parentElement:e).classList.add('hide')});
+ document.querySelectorAll('#presets button').forEach(b=>{if(!['Original','P&B'].includes(b.textContent))b.classList.add('hide')});
+ $('file').parentElement.onclick=async e=>{e.preventDefault();try{const r=await N.pick();uri=r.uri;load(window.Capacitor.convertFileSrc(r.uri),r.mime)}catch(err){}}}
+async function nativeExport(){const c=document.createElement('canvas');c.width=1080;c.height=1920;drawText(c.getContext('2d'));
+ const s=+$('st').value,k=(kf.length?kf:[{t:s,...cur}]).map(q=>({t:Math.max(0,q.t-s),z:q.z,px:q.px,py:q.py}));
+ try{await N.exportVideo({uri,start:s,end:+$('en').value,fit,rot,flip,b:+$('b').value,c:+$('c').value,s:+$('s').value,gray:preset===P['P&B'],mute:!!src.muted,keys:k,text:$('txt').value?c.toDataURL('image/png').split(',')[1]:''});
+  $('msg').textContent='A guardar em segundo plano. Pode fechar o app — o progresso aparece na notificação.'}catch(err){$('msg').textContent='Erro: '+err.message}}
+</script>
+</body>
+</html>
